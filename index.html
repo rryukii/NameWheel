@@ -1,0 +1,365 @@
+﻿
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Wheel of Names</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: #f5f5f5;
+            color: #333;
+            font-family: Arial, sans-serif;
+        }
+
+        header {
+            background: white;
+            padding: 18px 28px;
+            font-size: 23px;
+            font-weight: bold;
+            box-shadow: 0 1px 4px #ccc;
+        }
+
+        main {
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            flex-wrap: wrap;
+            gap: 45px;
+            padding: 45px 20px;
+        }
+
+        .wheel-area {
+            width: min(570px, 90vw);
+            text-align: center;
+        }
+
+        .wheel-container {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 1;
+        }
+
+        #wheel {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            transition: transform 7s cubic-bezier(.12,.75,.12,1);
+            filter: drop-shadow(0 5px 5px #999);
+        }
+
+        .pointer {
+            position: absolute;
+            z-index: 3;
+            top: -12px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 19px solid transparent;
+            border-right: 19px solid transparent;
+            border-top: 38px solid #333;
+        }
+
+        .center {
+            position: absolute;
+            z-index: 2;
+            width: 64px;
+            height: 64px;
+            background: white;
+            border: 6px solid #333;
+            border-radius: 50%;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+        }
+
+        button {
+            border: 0;
+            border-radius: 7px;
+            padding: 12px 22px;
+            font-size: 16px;
+            cursor: pointer;
+            background: #70b8ff;
+            color: #172b42;
+            font-weight: bold;
+        }
+
+            button:hover {
+                filter: brightness(.95);
+            }
+
+            button:disabled {
+                opacity: .6;
+                cursor: not-allowed;
+            }
+
+        #spin {
+            margin-top: 25px;
+            font-size: 20px;
+            padding: 14px 45px;
+        }
+
+        .panel {
+            background: white;
+            border-radius: 10px;
+            padding: 22px;
+            width: 310px;
+            box-shadow: 0 2px 8px #ddd;
+        }
+
+        textarea {
+            width: 100%;
+            height: 250px;
+            resize: vertical;
+            padding: 12px;
+            font-size: 15px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+        }
+
+        h3 {
+            margin-top: 0;
+        }
+
+        #winner {
+            margin-top: 20px;
+            font-size: 25px;
+            font-weight: bold;
+            color: #3285cc;
+            min-height: 32px;
+        }
+
+        .small {
+            font-size: 12px;
+            color: #777;
+            margin-top: 12px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>Wheel of Names</header>
+
+    <main>
+
+        <section class="wheel-area">
+
+            <div class="wheel-container">
+
+                <div class="pointer"></div>
+
+                <canvas id="wheel" width="900" height="900"></canvas>
+
+                <div class="center"></div>
+
+            </div>
+
+            <button id="spin">SPIN</button>
+
+            <div id="winner"></div>
+
+        </section>
+
+        <section class="panel">
+
+            <h3>Names</h3>
+
+            <textarea id="names">Alex
+Braden
+Chris
+Daniel
+Ethan
+James
+Michael
+Ryan</textarea>
+
+            <br><br>
+
+            <button id="update">Update Wheel</button>
+
+            <hr style="border:0;border-top:1px solid #ddd;margin:22px 0">
+
+            <p class="small">
+                Add or remove names and update the wheel.
+            </p>
+
+        </section>
+
+    </main>
+
+    <script>
+
+        // ===================================
+        // PREDETERMINED WINNER
+        // CHANGE THE NAME HERE
+        // ===================================
+
+        const PREDETERMINED_WINNER = "Braden";
+
+        // ===================================
+
+        const canvas = document.getElementById("wheel");
+        const ctx = canvas.getContext("2d");
+
+        const namesBox = document.getElementById("names");
+        const wheel = document.getElementById("wheel");
+        const winner = document.getElementById("winner");
+        const spinButton = document.getElementById("spin");
+
+        const colors = [
+            "#f7a4a4",
+            "#a4d4f7",
+            "#f8d58e",
+            "#b6e3a3",
+            "#c6a8ef",
+            "#f3b5db",
+            "#9de1dc",
+            "#f5b98b"
+        ];
+
+        let names = [];
+        let rotation = 0;
+        let spinning = false;
+
+        // Draw wheel
+        function drawWheel() {
+
+            const size = canvas.width;
+            const center = size / 2;
+            const radius = center - 8;
+
+            const slice = (Math.PI * 2) / names.length;
+
+            ctx.clearRect(0, 0, size, size);
+
+            names.forEach((name, i) => {
+
+                const start = i * slice - Math.PI / 2;
+                const end = start + slice;
+
+                ctx.beginPath();
+                ctx.moveTo(center, center);
+                ctx.arc(center, center, radius, start, end);
+                ctx.closePath();
+
+                ctx.fillStyle = colors[i % colors.length];
+                ctx.fill();
+
+                ctx.strokeStyle = "white";
+                ctx.lineWidth = 4;
+                ctx.stroke();
+
+                ctx.save();
+
+                ctx.translate(center, center);
+                ctx.rotate(start + slice / 2);
+
+                ctx.textAlign = "right";
+                ctx.textBaseline = "middle";
+                ctx.fillStyle = "#303030";
+                ctx.font = "bold 27px Arial";
+
+                ctx.fillText(name, radius - 28, 0, radius * .65);
+
+                ctx.restore();
+
+            });
+
+        }
+
+        // Update wheel
+        function updateWheel() {
+
+            if (spinning) return;
+
+            names = namesBox.value
+                .split("\n")
+                .map(n => n.trim())
+                .filter(Boolean);
+
+            if (!names.length) {
+                winner.textContent = "Add some names first!";
+                return;
+            }
+
+            if (!names.includes(PREDETERMINED_WINNER)) {
+                winner.textContent = "Winner name is missing from the list!";
+                return;
+            }
+
+            drawWheel();
+            winner.textContent = "";
+
+        }
+
+        // Spin wheel
+        spinButton.onclick = () => {
+
+            if (spinning || !names.length) return;
+
+            const index = names.indexOf(PREDETERMINED_WINNER);
+
+            if (index === -1) {
+                winner.textContent = "Winner name is missing!";
+                return;
+            }
+
+            spinning = true;
+            spinButton.disabled = true;
+            winner.textContent = "";
+
+            const slice = (Math.PI * 2) / names.length;
+
+            const targetCenter =
+                (index + 0.5) * slice - Math.PI / 2;
+
+            // Vary landing position within winning slice
+            const offset = (Math.random() - 0.5) * slice * 0.7;
+
+            const landingPosition = targetCenter + offset;
+
+            const pointerAngle = -Math.PI / 2;
+
+            const desired = pointerAngle - landingPosition;
+
+            const current = rotation % (Math.PI * 2);
+
+            const adjustment =
+                ((desired - current) % (Math.PI * 2) + Math.PI * 2)
+                % (Math.PI * 2);
+
+            rotation += Math.PI * 2 * 10 + adjustment;
+
+            wheel.style.transform = `rotate(${rotation}rad)`;
+
+            setTimeout(() => {
+
+                winner.textContent = "Winner: " + PREDETERMINED_WINNER;
+
+                spinning = false;
+                spinButton.disabled = false;
+
+            }, 7200);
+
+        };
+
+        // Update button
+        document.getElementById("update").onclick = updateWheel;
+
+        // Initial setup
+        updateWheel();
+
+    </script>
+
+</body>
+</html>
